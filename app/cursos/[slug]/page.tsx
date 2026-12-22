@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { CoursePlayer } from "@/components/course/CoursePlayer";
 import { createClient } from "@/lib/supabase/server";
-import { MOCK_COMPLETED_LESSON_IDS, MOCK_COURSE } from "@/lib/mock-data";
 import type { CourseWithModules } from "@/types/database";
 
 interface CoursePageProps {
@@ -90,12 +89,6 @@ export default async function CoursePage({ params }: CoursePageProps) {
     } catch (error) {
       console.error("Error cargando curso desde Supabase:", error);
     }
-  }
-
-  // Fallback a datos mock si aún no se configura Supabase
-  if (!course && slug === MOCK_COURSE.slug) {
-    course = MOCK_COURSE;
-    completedIds = MOCK_COMPLETED_LESSON_IDS;
   }
 
   if (!course) {

@@ -2,11 +2,10 @@ import Link from "next/link";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/server";
-import { MOCK_COURSE } from "@/lib/mock-data";
 import type { Course } from "@/types/database";
 
 export default async function MyCoursesPage() {
-  let courses: Course[] = [MOCK_COURSE];
+  let courses: Course[] = [];
   let userName = "Carlos Mendoza";
   let avatarUrl: string | null = null;
   let isAdmin = false;

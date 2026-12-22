@@ -20,6 +20,8 @@ export default function AdminPage() {
   const [courseSlug, setCourseSlug] = useState("");
   const [courseDesc, setCourseDesc] = useState("");
   const [courseThumb, setCourseThumb] = useState("");
+  const [thumbFile, setThumbFile] = useState<File | null>(null);
+  const [thumbPreview, setThumbPreview] = useState<string | null>(null);
 
   // Formulario de Módulo
   const [selectedCourseId, setSelectedCourseId] = useState("");
@@ -104,17 +106,58 @@ export default function AdminPage() {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
 
+  const handleSelectThumb = (file: File | null) => {
+    setThumbFile(file);
+    if (file) {
+      setThumbPreview(URL.createObjectURL(file));
+    } else {
+      setThumbPreview(null);
+    }
+  };
+
+  const handlePasteThumb = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          handleSelectThumb(
+            new File([file], `portada-${Date.now()}.png`, { type: file.type })
+          );
+          e.preventDefault();
+          break;
+        }
+      }
+    }
+  };
+
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setStatusMsg(null);
     try {
       const supabase = createClient();
+      let finalThumbUrl = courseThumb || null;
+
+      if (thumbFile) {
+        const filePath = `portadas/${Date.now()}-${thumbFile.name}`;
+        const { error: uploadError } = await supabase.storage
+          .from("course-materials")
+          .upload(filePath, thumbFile);
+        if (uploadError) throw uploadError;
+
+        const { data: publicUrlData } = supabase.storage
+          .from("course-materials")
+          .getPublicUrl(filePath);
+        finalThumbUrl = publicUrlData.publicUrl;
+      }
+
       const { error } = await supabase.from("courses").insert({
         title: courseTitle,
         slug: courseSlug || slugify(courseTitle),
         description: courseDesc,
-        thumbnail_url: courseThumb || null,
+        thumbnail_url: finalThumbUrl,
         is_published: true,
       });
       if (error) throw error;
@@ -123,6 +166,8 @@ export default function AdminPage() {
       setCourseSlug("");
       setCourseDesc("");
       setCourseThumb("");
+      setThumbFile(null);
+      setThumbPreview(null);
       await loadData();
     } catch (err: unknown) {
       setStatusMsg(
@@ -298,13 +343,36 @@ export default function AdminPage() {
                 onChange={(e) => setCourseSlug(e.target.value)}
                 className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
               />
-              <input
-                type="url"
-                placeholder="URL de imagen de portada"
-                value={courseThumb}
-                onChange={(e) => setCourseThumb(e.target.value)}
-                className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
-              />
+              <div
+                onPaste={handlePasteThumb}
+                className="rounded-lg border border-dashed border-slate-300 bg-[#F8FAFC] p-3"
+              >
+                <label className="block text-xs font-semibold text-slate-700">
+                  Portada del curso (subir archivo o pegar con Ctrl+V)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleSelectThumb(e.target.files?.[0] || null)
+                  }
+                  className="mt-2 block w-full text-xs text-slate-500 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#4F46E5] hover:file:bg-indigo-100"
+                />
+                {thumbPreview && (
+                  <img
+                    src={thumbPreview}
+                    alt="Vista previa de portada"
+                    className="mt-2.5 h-28 w-full rounded-md object-cover"
+                  />
+                )}
+                <input
+                  type="url"
+                  placeholder="O pega una URL de imagen externa (opcional)"
+                  value={courseThumb}
+                  onChange={(e) => setCourseThumb(e.target.value)}
+                  className="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs focus:border-[#4F46E5] focus:outline-none"
+                />
+              </div>
               <textarea
                 rows={2}
                 placeholder="Descripción breve del curso"

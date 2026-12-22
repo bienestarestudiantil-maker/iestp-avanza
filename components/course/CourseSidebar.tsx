@@ -20,6 +20,7 @@ interface CourseSidebarProps {
   modules: ModuleWithLessons[];
   activeLessonId: string;
   completedLessonIds: string[];
+  unlockedModuleMax?: number;
   onSelectLesson: (lesson: Lesson) => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
@@ -30,6 +31,7 @@ export function CourseSidebar({
   modules,
   activeLessonId,
   completedLessonIds,
+  unlockedModuleMax = 999,
   onSelectLesson,
   isOpenMobile,
   onCloseMobile,
@@ -124,7 +126,7 @@ export function CourseSidebar({
             const allCompleted =
               mod.lessons.length > 0 &&
               mod.lessons.every((l) => completedLessonIds.includes(l.id));
-            const isLocked = modIndex > 1 && !allCompleted && mod.lessons.every((l) => !completedLessonIds.includes(l.id) && l.id !== activeLessonId);
+            const isLocked = modIndex + 1 > unlockedModuleMax;
 
             return (
               <div
@@ -133,8 +135,9 @@ export function CourseSidebar({
               >
                 <button
                   type="button"
-                  onClick={() => toggleModule(mod.id)}
-                  className="flex w-full items-center justify-between px-3.5 py-3 text-left transition-colors hover:bg-slate-50"
+                  disabled={isLocked}
+                  onClick={() => !isLocked && toggleModule(mod.id)}
+                  className="flex w-full items-center justify-between px-3.5 py-3 text-left transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <div className="flex items-start gap-2.5">
                     {allCompleted ? (

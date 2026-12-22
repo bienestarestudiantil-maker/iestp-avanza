@@ -49,6 +49,14 @@ export interface UserProgress {
   completed_at: string | null;
 }
 
+export interface Enrollment {
+  id: string;
+  user_id: string;
+  course_id: string;
+  unlocked_module_max: number;
+  created_at: string;
+}
+
 export interface ModuleWithLessons extends Module {
   lessons: Lesson[];
 }

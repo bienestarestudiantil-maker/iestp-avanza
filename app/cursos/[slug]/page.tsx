@@ -14,9 +14,10 @@ export default async function CoursePage({ params }: CoursePageProps) {
   let course: CourseWithModules | null = null;
   let completedIds: string[] = [];
   let userId: string | null = null;
-  let userName = "Carlos Mendoza";
+  let userName = "Usuario";
   let avatarUrl: string | null = null;
   let isAdmin = false;
+  let unlockedModuleMax = 999;
 
   const hasSupabaseEnv =
     !!process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -84,6 +85,19 @@ export default async function CoursePage({ params }: CoursePageProps) {
           if (progressData) {
             completedIds = progressData.map((p) => p.lesson_id);
           }
+
+          if (!isAdmin) {
+            const { data: enrollmentData } = await supabase
+              .from("enrollments")
+              .select("unlocked_module_max")
+              .eq("user_id", user.id)
+              .eq("course_id", course.id)
+              .single();
+
+            if (enrollmentData) {
+              unlockedModuleMax = enrollmentData.unlocked_module_max;
+            }
+          }
         }
       }
     } catch (error) {
@@ -102,6 +116,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
         course={course}
         initialCompletedIds={completedIds}
         userId={userId}
+        unlockedModuleMax={unlockedModuleMax}
       />
     </div>
   );

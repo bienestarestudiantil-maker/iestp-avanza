@@ -13,12 +13,14 @@ interface CoursePlayerProps {
   course: CourseWithModules;
   initialCompletedIds: string[];
   userId?: string | null;
+  unlockedModuleMax?: number;
 }
 
 export function CoursePlayer({
   course,
   initialCompletedIds,
   userId,
+  unlockedModuleMax = 999,
 }: CoursePlayerProps) {
   // Lista plana de todas las lecciones en orden
   const allLessons = useMemo(
@@ -105,6 +107,7 @@ export function CoursePlayer({
         modules={course.modules}
         activeLessonId={activeLesson.id}
         completedLessonIds={completedIds}
+        unlockedModuleMax={unlockedModuleMax}
         onSelectLesson={(lesson) => setActiveLesson(lesson)}
         isOpenMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}

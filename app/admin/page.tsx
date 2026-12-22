@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FolderPlus, Loader2, PlusCircle, UploadCloud } from "lucide-react";
+import Link from "next/link";
+import { FolderPlus, Loader2, Lock, PlusCircle, UploadCloud } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/client";
 import type { Course, LessonType, Module } from "@/types/database";
@@ -11,6 +12,8 @@ export default function AdminPage() {
   const [modules, setModules] = useState<Module[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState(false);
 
   // Formulario de Curso
   const [courseTitle, setCourseTitle] = useState("");
@@ -32,9 +35,37 @@ export default function AdminPage() {
   const [pdfFile, setPdfFile] = useState<File | null>(null);
 
   const loadData = async () => {
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      setAuthChecked(true);
+      return;
+    }
     try {
       const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        setIsAuthorized(false);
+        setAuthChecked(true);
+        return;
+      }
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+
+      if (profile?.role !== "admin") {
+        setIsAuthorized(false);
+        setAuthChecked(true);
+        return;
+      }
+
+      setIsAuthorized(true);
+      setAuthChecked(true);
+
       const { data: coursesData } = await supabase
         .from("courses")
         .select("*")
@@ -185,6 +216,43 @@ export default function AdminPage() {
       setLoading(false);
     }
   };
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC]">
+        <Navbar />
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[#4F46E5]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC]">
+        <Navbar />
+        <div className="mx-auto mt-16 max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5]">
+            <Lock className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-lg font-bold text-slate-900">
+            Acceso restringido a Administradores
+          </h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Debes iniciar sesión con una cuenta de administrador del Instituto
+            Avanza para gestionar cursos y subir materiales.
+          </p>
+          <Link
+            href="/login"
+            className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-[#4F46E5] px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            Ir a Iniciar sesión
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">

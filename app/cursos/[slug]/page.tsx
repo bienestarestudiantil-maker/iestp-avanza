@@ -1,0 +1,115 @@
+import { notFound } from "next/navigation";
+import { Navbar } from "@/components/layout/Navbar";
+import { CoursePlayer } from "@/components/course/CoursePlayer";
+import { createClient } from "@/lib/supabase/server";
+import { MOCK_COMPLETED_LESSON_IDS, MOCK_COURSE } from "@/lib/mock-data";
+import type { CourseWithModules } from "@/types/database";
+
+interface CoursePageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export default async function CoursePage({ params }: CoursePageProps) {
+  const { slug } = await params;
+
+  let course: CourseWithModules | null = null;
+  let completedIds: string[] = [];
+  let userId: string | null = null;
+  let userName = "Carlos Mendoza";
+  let avatarUrl: string | null = null;
+  let isAdmin = false;
+
+  const hasSupabaseEnv =
+    !!process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (hasSupabaseEnv) {
+    try {
+      const supabase = await createClient();
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user) {
+        userId = user.id;
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name, avatar_url, role")
+          .eq("id", user.id)
+          .single();
+
+        if (profile) {
+          userName = profile.full_name;
+          avatarUrl = profile.avatar_url;
+          isAdmin = profile.role === "admin";
+        }
+      }
+
+      const { data: courseData } = await supabase
+        .from("courses")
+        .select(
+          `
+          *,
+          modules (
+            *,
+            lessons (*)
+          )
+        `
+        )
+        .eq("slug", slug)
+        .single();
+
+      if (courseData) {
+        const sortedModules = (courseData.modules || [])
+          .sort((a: { order_index: number }, b: { order_index: number }) => a.order_index - b.order_index)
+          .map((mod: { lessons?: { order_index: number }[] }) => ({
+            ...mod,
+            lessons: (mod.lessons || []).sort(
+              (a: { order_index: number }, b: { order_index: number }) => a.order_index - b.order_index
+            ),
+          }));
+
+        course = {
+          ...courseData,
+          modules: sortedModules,
+        } as CourseWithModules;
+
+        if (user) {
+          const { data: progressData } = await supabase
+            .from("user_progress")
+            .select("lesson_id")
+            .eq("user_id", user.id)
+            .eq("completed", true);
+
+          if (progressData) {
+            completedIds = progressData.map((p) => p.lesson_id);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error cargando curso desde Supabase:", error);
+    }
+  }
+
+  // Fallback a datos mock si aún no se configura Supabase
+  if (!course && slug === MOCK_COURSE.slug) {
+    course = MOCK_COURSE;
+    completedIds = MOCK_COMPLETED_LESSON_IDS;
+  }
+
+  if (!course) {
+    notFound();
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <Navbar userName={userName} avatarUrl={avatarUrl} isAdmin={isAdmin} />
+      <CoursePlayer
+        course={course}
+        initialCompletedIds={completedIds}
+        userId={userId}
+      />
+    </div>
+  );
+}

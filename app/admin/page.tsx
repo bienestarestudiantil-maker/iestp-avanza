@@ -1,0 +1,385 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { FolderPlus, Loader2, PlusCircle, UploadCloud } from "lucide-react";
+import { Navbar } from "@/components/layout/Navbar";
+import { createClient } from "@/lib/supabase/client";
+import type { Course, LessonType, Module } from "@/types/database";
+
+export default function AdminPage() {
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [modules, setModules] = useState<Module[]>([]);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Formulario de Curso
+  const [courseTitle, setCourseTitle] = useState("");
+  const [courseSlug, setCourseSlug] = useState("");
+  const [courseDesc, setCourseDesc] = useState("");
+  const [courseThumb, setCourseThumb] = useState("");
+
+  // Formulario de Módulo
+  const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [moduleTitle, setModuleTitle] = useState("");
+  const [moduleSubtitle, setModuleSubtitle] = useState("");
+
+  // Formulario de Lección
+  const [selectedModuleId, setSelectedModuleId] = useState("");
+  const [lessonTitle, setLessonTitle] = useState("");
+  const [lessonType, setLessonType] = useState<LessonType>("video");
+  const [iframeUrl, setIframeUrl] = useState("");
+  const [contentMarkdown, setContentMarkdown] = useState("");
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+
+  const loadData = async () => {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
+    try {
+      const supabase = createClient();
+      const { data: coursesData } = await supabase
+        .from("courses")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (coursesData) {
+        setCourses(coursesData);
+        if (coursesData.length > 0 && !selectedCourseId) {
+          setSelectedCourseId(coursesData[0].id);
+        }
+      }
+
+      const { data: modulesData } = await supabase
+        .from("modules")
+        .select("*")
+        .order("order_index", { ascending: true });
+      if (modulesData) {
+        setModules(modulesData);
+        if (modulesData.length > 0 && !selectedModuleId) {
+          setSelectedModuleId(modulesData[0].id);
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const slugify = (text: string) =>
+    text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+
+  const handleCreateCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setStatusMsg(null);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from("courses").insert({
+        title: courseTitle,
+        slug: courseSlug || slugify(courseTitle),
+        description: courseDesc,
+        thumbnail_url: courseThumb || null,
+        is_published: true,
+      });
+      if (error) throw error;
+      setStatusMsg("Curso creado correctamente.");
+      setCourseTitle("");
+      setCourseSlug("");
+      setCourseDesc("");
+      setCourseThumb("");
+      await loadData();
+    } catch (err: unknown) {
+      setStatusMsg(
+        err instanceof Error ? err.message : "Error al crear curso."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateModule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCourseId) return;
+    setLoading(true);
+    setStatusMsg(null);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from("modules").insert({
+        course_id: selectedCourseId,
+        title: moduleTitle,
+        subtitle: moduleSubtitle || null,
+        order_index: modules.length + 1,
+      });
+      if (error) throw error;
+      setStatusMsg("Módulo creado correctamente.");
+      setModuleTitle("");
+      setModuleSubtitle("");
+      await loadData();
+    } catch (err: unknown) {
+      setStatusMsg(
+        err instanceof Error ? err.message : "Error al crear módulo."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateLesson = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedModuleId) return;
+    setLoading(true);
+    setStatusMsg(null);
+    try {
+      const supabase = createClient();
+      let pdfUrl: string | null = null;
+      let pdfName: string | null = null;
+      let pdfSize: string | null = null;
+
+      // Subir PDF a Supabase Storage si se seleccionó uno
+      if (pdfFile) {
+        const filePath = `lecciones/${Date.now()}-${pdfFile.name}`;
+        const { error: uploadError } = await supabase.storage
+          .from("course-materials")
+          .upload(filePath, pdfFile);
+        if (uploadError) throw uploadError;
+
+        const { data: publicUrlData } = supabase.storage
+          .from("course-materials")
+          .getPublicUrl(filePath);
+
+        pdfUrl = publicUrlData.publicUrl;
+        pdfName = pdfFile.name;
+        const sizeMb = (pdfFile.size / (1024 * 1024)).toFixed(1);
+        pdfSize = `Material descargable • ${sizeMb} MB`;
+      }
+
+      const { error } = await supabase.from("lessons").insert({
+        module_id: selectedModuleId,
+        title: lessonTitle,
+        slug: slugify(lessonTitle),
+        type: lessonType,
+        iframe_url: iframeUrl || null,
+        content_markdown: contentMarkdown || null,
+        pdf_url: pdfUrl,
+        pdf_name: pdfName,
+        pdf_size: pdfSize,
+        order_index: 1,
+      });
+      if (error) throw error;
+
+      setStatusMsg("Lección creada y publicada correctamente.");
+      setLessonTitle("");
+      setIframeUrl("");
+      setContentMarkdown("");
+      setPdfFile(null);
+    } catch (err: unknown) {
+      setStatusMsg(
+        err instanceof Error ? err.message : "Error al crear lección."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <Navbar isAdmin />
+
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        <div className="mb-8">
+          <h1 className="text-2xl font-bold text-slate-900">
+            Panel de Administración — Instituto Avanza
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Crea cursos, organiza módulos, pega URLs de video (iframe) y sube
+            materiales en PDF.
+          </p>
+        </div>
+
+        {statusMsg && (
+          <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-medium text-[#4F46E5]">
+            {statusMsg}
+          </div>
+        )}
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Crear Curso */}
+          <section className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs">
+            <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
+              <PlusCircle className="h-5 w-5 text-[#4F46E5]" />
+              Nuevo Curso
+            </h2>
+            <form onSubmit={handleCreateCourse} className="space-y-3.5">
+              <input
+                type="text"
+                required
+                placeholder="Título del curso (ej. Desarrollo Web Full Stack)"
+                value={courseTitle}
+                onChange={(e) => setCourseTitle(e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Slug URL (opcional, se genera automáticamente)"
+                value={courseSlug}
+                onChange={(e) => setCourseSlug(e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+              />
+              <input
+                type="url"
+                placeholder="URL de imagen de portada"
+                value={courseThumb}
+                onChange={(e) => setCourseThumb(e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+              />
+              <textarea
+                rows={2}
+                placeholder="Descripción breve del curso"
+                value={courseDesc}
+                onChange={(e) => setCourseDesc(e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={loading}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                Guardar Curso
+              </button>
+            </form>
+          </section>
+
+          {/* Crear Módulo */}
+          <section className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs">
+            <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
+              <FolderPlus className="h-5 w-5 text-[#4F46E5]" />
+              Nuevo Módulo
+            </h2>
+            <form onSubmit={handleCreateModule} className="space-y-3.5">
+              <select
+                value={selectedCourseId}
+                onChange={(e) => setSelectedCourseId(e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+              >
+                <option value="">Selecciona un curso...</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Título del módulo (ej. Módulo 4)"
+                value={moduleTitle}
+                onChange={(e) => setModuleTitle(e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Subtítulo (ej. Despliegue en Vercel)"
+                value={moduleSubtitle}
+                onChange={(e) => setModuleSubtitle(e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={loading || !selectedCourseId}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                Guardar Módulo
+              </button>
+            </form>
+          </section>
+        </div>
+
+        {/* Crear Lección + Subir PDF */}
+        <section className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs">
+          <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
+            <UploadCloud className="h-5 w-5 text-[#4F46E5]" />
+            Nueva Lección y Material PDF
+          </h2>
+          <form onSubmit={handleCreateLesson} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <select
+                value={selectedModuleId}
+                onChange={(e) => setSelectedModuleId(e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+              >
+                <option value="">Selecciona un módulo...</option>
+                {modules.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title} — {m.subtitle}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={lessonType}
+                onChange={(e) => setLessonType(e.target.value as LessonType)}
+                className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+              >
+                <option value="video">Tipo: Video (Iframe)</option>
+                <option value="pdf">Tipo: Documento PDF</option>
+                <option value="text">Tipo: Lectura de texto</option>
+              </select>
+            </div>
+
+            <input
+              type="text"
+              required
+              placeholder="Título de la lección (ej. Lección 2.2: Configuración de Supabase)"
+              value={lessonTitle}
+              onChange={(e) => setLessonTitle(e.target.value)}
+              className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+            />
+
+            <input
+              type="url"
+              placeholder="URL del iframe de video (ej. https://www.youtube.com/embed/...)"
+              value={iframeUrl}
+              onChange={(e) => setIframeUrl(e.target.value)}
+              className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+            />
+
+            <textarea
+              rows={4}
+              placeholder="Contenido o notas de la lección en Markdown..."
+              value={contentMarkdown}
+              onChange={(e) => setContentMarkdown(e.target.value)}
+              className="w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+            />
+
+            <div className="rounded-lg border border-dashed border-slate-300 bg-[#F8FAFC] p-4">
+              <label className="block text-xs font-semibold text-slate-700">
+                Adjuntar archivo PDF (opcional, se sube a Supabase Storage)
+              </label>
+              <input
+                type="file"
+                accept="application/pdf"
+                onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
+                className="mt-2 block w-full text-xs text-slate-500 file:mr-4 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#4F46E5] hover:file:bg-indigo-100"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading || !selectedModuleId}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-6 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+              Publicar Lección
+            </button>
+          </form>
+        </section>
+      </main>
+    </div>
+  );
+}

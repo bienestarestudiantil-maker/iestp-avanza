@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, GraduationCap, Search } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 interface NavbarProps {
@@ -12,11 +14,62 @@ interface NavbarProps {
 }
 
 export function Navbar({
-  userName = "Carlos Mendoza",
-  avatarUrl,
+  userName: initialUserName,
+  avatarUrl: initialAvatarUrl,
   isAdmin = false,
 }: NavbarProps) {
   const pathname = usePathname();
+  const [userName, setUserName] = useState(initialUserName || "Usuario");
+  const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(
+    initialAvatarUrl
+  );
+
+  useEffect(() => {
+    if (initialUserName) {
+      setUserName(initialUserName);
+      setAvatarUrl(initialAvatarUrl);
+      return;
+    }
+
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
+
+    const loadUser = async () => {
+      try {
+        const supabase = createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        if (!user) return;
+
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name, avatar_url")
+          .eq("id", user.id)
+          .single();
+
+        const resolvedName =
+          profile?.full_name ||
+          user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          user.email?.split("@")[0] ||
+          "Usuario";
+
+        const resolvedAvatar =
+          profile?.avatar_url ||
+          user.user_metadata?.avatar_url ||
+          user.user_metadata?.picture ||
+          null;
+
+        setUserName(resolvedName);
+        setAvatarUrl(resolvedAvatar);
+      } catch {
+        // Ignorar si no hay sesión
+      }
+    };
+
+    loadUser();
+  }, [initialUserName, initialAvatarUrl]);
 
   const navLinks = [
     { href: "/cursos", label: "Mis Cursos" },

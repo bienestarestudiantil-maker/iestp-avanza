@@ -2,14 +2,26 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FolderPlus, Loader2, Lock, PlusCircle, UploadCloud } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  FolderPlus,
+  GripVertical,
+  Loader2,
+  Lock,
+  PlusCircle,
+  UploadCloud,
+} from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/client";
-import type { Course, LessonType, Module } from "@/types/database";
+import type { Course, Lesson, LessonType, Module } from "@/types/database";
 
 export default function AdminPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [modules, setModules] = useState<Module[]>([]);
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [organizerCourseId, setOrganizerCourseId] = useState("");
+  const [draggedLessonId, setDraggedLessonId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
@@ -77,6 +89,9 @@ export default function AdminPage() {
         if (coursesData.length > 0 && !selectedCourseId) {
           setSelectedCourseId(coursesData[0].id);
         }
+        if (coursesData.length > 0 && !organizerCourseId) {
+          setOrganizerCourseId(coursesData[0].id);
+        }
       }
 
       const { data: modulesData } = await supabase
@@ -88,6 +103,14 @@ export default function AdminPage() {
         if (modulesData.length > 0 && !selectedModuleId) {
           setSelectedModuleId(modulesData[0].id);
         }
+      }
+
+      const { data: lessonsData } = await supabase
+        .from("lessons")
+        .select("*")
+        .order("order_index", { ascending: true });
+      if (lessonsData) {
+        setLessons(lessonsData);
       }
     } catch (err) {
       console.error(err);
@@ -260,6 +283,90 @@ export default function AdminPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleMoveLesson = async (
+    moduleLessons: Lesson[],
+    index: number,
+    direction: -1 | 1
+  ) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= moduleLessons.length) return;
+    const reordered = [...moduleLessons];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIndex, 0, moved);
+
+    const supabase = createClient();
+    await Promise.all(
+      reordered.map((l, idx) =>
+        supabase.from("lessons").update({ order_index: idx + 1 }).eq("id", l.id)
+      )
+    );
+    setStatusMsg("Orden de lecciones guardado.");
+    await loadData();
+  };
+
+  const handleDropLesson = async (
+    targetModuleId: string,
+    targetLessonId: string
+  ) => {
+    if (!draggedLessonId || draggedLessonId === targetLessonId) return;
+    const moduleLessons = lessons
+      .filter((l) => l.module_id === targetModuleId)
+      .sort((a, b) => a.order_index - b.order_index);
+
+    const fromIdx = moduleLessons.findIndex((l) => l.id === draggedLessonId);
+    const toIdx = moduleLessons.findIndex((l) => l.id === targetLessonId);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const reordered = [...moduleLessons];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+
+    const supabase = createClient();
+    await Promise.all(
+      reordered.map((l, idx) =>
+        supabase.from("lessons").update({ order_index: idx + 1 }).eq("id", l.id)
+      )
+    );
+    setDraggedLessonId(null);
+    setStatusMsg("Orden de lecciones actualizado.");
+    await loadData();
+  };
+
+  const handleMoveLessonToModule = async (
+    lessonId: string,
+    newModuleId: string
+  ) => {
+    const supabase = createClient();
+    const targetCount = lessons.filter((l) => l.module_id === newModuleId).length;
+    await supabase
+      .from("lessons")
+      .update({ module_id: newModuleId, order_index: targetCount + 1 })
+      .eq("id", lessonId);
+    setStatusMsg("Lección movida de sección.");
+    await loadData();
+  };
+
+  const handleMoveModule = async (
+    courseModules: Module[],
+    index: number,
+    direction: -1 | 1
+  ) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= courseModules.length) return;
+    const reordered = [...courseModules];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIndex, 0, moved);
+
+    const supabase = createClient();
+    await Promise.all(
+      reordered.map((m, idx) =>
+        supabase.from("modules").update({ order_index: idx + 1 }).eq("id", m.id)
+      )
+    );
+    setStatusMsg("Orden de secciones guardado.");
+    await loadData();
   };
 
   if (!authChecked) {
@@ -514,6 +621,157 @@ export default function AdminPage() {
               Publicar Lección
             </button>
           </form>
+        </section>
+
+        {/* Organizador Visual de Secciones y Lecciones */}
+        <section className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs">
+          <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Organizar Secciones y Lecciones (Arrastrar o ↑ / ↓)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Arrastra las lecciones para reordenarlas o muévelas entre
+                secciones (Material de Clases, Evaluaciones, Prácticas).
+              </p>
+            </div>
+            <select
+              value={organizerCourseId}
+              onChange={(e) => setOrganizerCourseId(e.target.value)}
+              className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm focus:border-[#4F46E5] focus:outline-none"
+            >
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-4">
+            {modules
+              .filter((m) => m.course_id === organizerCourseId)
+              .sort((a, b) => a.order_index - b.order_index)
+              .map((mod, modIdx, courseMods) => {
+                const modLessons = lessons
+                  .filter((l) => l.module_id === mod.id)
+                  .sort((a, b) => a.order_index - b.order_index);
+
+                return (
+                  <div
+                    key={mod.id}
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                  >
+                    <div className="mb-3 flex items-center justify-between">
+                      <div>
+                        <span className="text-sm font-bold text-slate-900">
+                          {mod.title}
+                        </span>
+                        {mod.subtitle && (
+                          <span className="ml-2 text-xs text-slate-500">
+                            ({mod.subtitle})
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleMoveModule(courseMods, modIdx, -1)
+                          }
+                          disabled={modIdx === 0}
+                          className="rounded border border-[#E2E8F0] bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                          title="Subir sección"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleMoveModule(courseMods, modIdx, 1)
+                          }
+                          disabled={modIdx === courseMods.length - 1}
+                          className="rounded border border-[#E2E8F0] bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                          title="Bajar sección"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {modLessons.map((lesson, lIdx) => (
+                        <div
+                          key={lesson.id}
+                          draggable
+                          onDragStart={() => setDraggedLessonId(lesson.id)}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={() => handleDropLesson(mod.id, lesson.id)}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-2xs"
+                        >
+                          <div className="flex items-center gap-2">
+                            <GripVertical className="h-4 w-4 cursor-grab text-slate-400" />
+                            <span className="font-medium text-slate-800">
+                              {lesson.title}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              value={lesson.module_id}
+                              onChange={(e) =>
+                                handleMoveLessonToModule(
+                                  lesson.id,
+                                  e.target.value
+                                )
+                              }
+                              className="rounded border border-[#E2E8F0] bg-slate-50 px-2 py-1 text-[11px] text-slate-700"
+                              title="Mover a otra sección"
+                            >
+                              {courseMods.map((targetMod) => (
+                                <option key={targetMod.id} value={targetMod.id}>
+                                  {targetMod.title}
+                                  {targetMod.subtitle
+                                    ? ` - ${targetMod.subtitle}`
+                                    : ""}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleMoveLesson(modLessons, lIdx, -1)
+                              }
+                              disabled={lIdx === 0}
+                              className="rounded border border-[#E2E8F0] p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                              title="Subir lección"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleMoveLesson(modLessons, lIdx, 1)
+                              }
+                              disabled={lIdx === modLessons.length - 1}
+                              className="rounded border border-[#E2E8F0] p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                              title="Bajar lección"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      {modLessons.length === 0 && (
+                        <p className="text-xs text-slate-400">
+                          Sin lecciones en esta sección.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
         </section>
       </main>
     </div>

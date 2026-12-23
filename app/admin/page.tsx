@@ -47,6 +47,10 @@ export default function AdminPage() {
   const [iframeUrl, setIframeUrl] = useState("");
   const [contentMarkdown, setContentMarkdown] = useState("");
   const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [isGradable, setIsGradable] = useState(false);
+  const [gradingCategory, setGradingCategory] = useState("PRÁCTICA CALIFICADA 1");
+  const [opensAt, setOpensAt] = useState("");
+  const [closesAt, setClosesAt] = useState("");
 
   const loadData = async () => {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -275,6 +279,10 @@ export default function AdminPage() {
         pdf_name: pdfName,
         pdf_size: pdfSize,
         order_index: 1,
+        is_gradable: isGradable,
+        grading_category: isGradable ? gradingCategory : null,
+        opens_at: opensAt ? new Date(opensAt).toISOString() : null,
+        closes_at: closesAt ? new Date(closesAt).toISOString() : null,
       });
       if (error) throw error;
 
@@ -283,6 +291,9 @@ export default function AdminPage() {
       setIframeUrl("");
       setContentMarkdown("");
       setPdfFile(null);
+      setIsGradable(false);
+      setOpensAt("");
+      setClosesAt("");
     } catch (err: unknown) {
       setStatusMsg(
         err instanceof Error ? err.message : "Error al crear lección."
@@ -617,6 +628,60 @@ export default function AdminPage() {
                 onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
                 className="mt-2 block w-full text-xs text-slate-500 file:mr-4 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#4F46E5] hover:file:bg-indigo-100"
               />
+            </div>
+
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isGradable}
+                  onChange={(e) => setIsGradable(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-[#4F46E5]"
+                />
+                ¿Es material calificable / evaluación?
+              </label>
+
+              {isGradable && (
+                <div className="grid gap-3 sm:grid-cols-3 pt-1">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                      Rubro del Pensum
+                    </label>
+                    <select
+                      value={gradingCategory}
+                      onChange={(e) => setGradingCategory(e.target.value)}
+                      className="w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs focus:border-[#4F46E5] focus:outline-none"
+                    >
+                      <option value="PRÁCTICA CALIFICADA 1">PRÁCTICA CALIFICADA 1 (15%)</option>
+                      <option value="PRÁCTICA CALIFICADA 2">PRÁCTICA CALIFICADA 2 (20%)</option>
+                      <option value="EXAMEN PARCIAL">EXAMEN PARCIAL (30%)</option>
+                      <option value="EXAMEN FINAL">EXAMEN FINAL (35%)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                      Fecha y hora de apertura
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={opensAt}
+                      onChange={(e) => setOpensAt(e.target.value)}
+                      className="w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs focus:border-[#4F46E5] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                      Fecha y hora de cierre
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={closesAt}
+                      onChange={(e) => setClosesAt(e.target.value)}
+                      className="w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs focus:border-[#4F46E5] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <button

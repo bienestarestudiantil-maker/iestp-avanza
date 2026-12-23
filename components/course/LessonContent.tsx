@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, FileText, MessageSquare } from "lucide-react";
+import { Clock, Download, FileText, Lock, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Lesson } from "@/types/database";
 
@@ -69,21 +69,81 @@ export function LessonContent({ lesson }: LessonContentProps) {
     );
   };
 
+  const now = new Date();
+  const opensAt = lesson.opens_at ? new Date(lesson.opens_at) : null;
+  const closesAt = lesson.closes_at ? new Date(lesson.closes_at) : null;
+  const isBeforeOpen = opensAt ? now < opensAt : false;
+  const isAfterClose = closesAt ? now > closesAt : false;
+  const isLockedBySchedule = isBeforeOpen || isAfterClose;
+
+  const formatDate = (d: Date) =>
+    d.toLocaleString("es-PE", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
   return (
     <div className="space-y-6">
-      {/* Reproductor de Video Iframe 16:9 */}
-      {lesson.iframe_url && (
-        <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-slate-950 shadow-sm">
-          <div className="aspect-video w-full">
-            <iframe
-              src={lesson.iframe_url}
-              title={lesson.title}
-              className="h-full w-full"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
-          </div>
+      {/* Aviso de calificación y horario */}
+      {(lesson.is_gradable || opensAt || closesAt) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {lesson.is_gradable && (
+            <span className="inline-flex items-center rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-[#4F46E5]">
+              Calificable{lesson.grading_category ? ` • ${lesson.grading_category}` : ""}
+            </span>
+          )}
+          {opensAt && isBeforeOpen && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+              <Clock className="h-3.5 w-3.5" />
+              Abre el {formatDate(opensAt)}
+            </span>
+          )}
+          {closesAt && !isAfterClose && !isBeforeOpen && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+              <Clock className="h-3.5 w-3.5" />
+              Disponible hasta el {formatDate(closesAt)}
+            </span>
+          )}
+          {closesAt && isAfterClose && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+              <Lock className="h-3.5 w-3.5" />
+              Cerró el {formatDate(closesAt)}
+            </span>
+          )}
         </div>
+      )}
+
+      {/* Bloqueo por horario o Reproductor de Video/PDF Iframe 16:9 */}
+      {isLockedBySchedule ? (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-[#E2E8F0] bg-white p-10 text-center shadow-2xs">
+          <Lock className="h-10 w-10 text-slate-300" />
+          <h3 className="mt-3 text-base font-bold text-slate-900">
+            {isBeforeOpen
+              ? "Evaluación aún no disponible"
+              : "El plazo de esta evaluación ha finalizado"}
+          </h3>
+          <p className="mt-1 text-sm text-slate-500">
+            {isBeforeOpen && opensAt
+              ? `Estará habilitada a partir del ${formatDate(opensAt)}.`
+              : closesAt
+              ? `Estuvo disponible hasta el ${formatDate(closesAt)}.`
+              : "Consulta con tu docente."}
+          </p>
+        </div>
+      ) : (
+        lesson.iframe_url && (
+          <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-slate-950 shadow-sm">
+            <div className="aspect-video w-full">
+              <iframe
+                src={lesson.iframe_url}
+                title={lesson.title}
+                className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        )
       )}
 
       {/* Encabezado de Lección */}

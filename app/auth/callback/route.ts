@@ -11,14 +11,22 @@ export async function GET(request: Request) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error && data.user) {
-      const allowedDomain = process.env.NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN;
-      const email = data.user.email || "";
+      const allowedDomainsRaw = process.env.NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN;
+      const email = (data.user.email || "").toLowerCase();
 
-      if (allowedDomain && !email.toLowerCase().endsWith(`@${allowedDomain.toLowerCase()}`)) {
-        await supabase.auth.signOut();
-        return NextResponse.redirect(
-          `${origin}/login?error=dominio_no_permitido`
-        );
+      if (allowedDomainsRaw) {
+        const allowedDomains = allowedDomainsRaw
+          .split(",")
+          .map((d) => d.trim().toLowerCase())
+          .filter(Boolean);
+        const isAllowed = allowedDomains.some((d) => email.endsWith(`@${d}`));
+
+        if (!isAllowed) {
+          await supabase.auth.signOut();
+          return NextResponse.redirect(
+            `${origin}/login?error=dominio_no_permitido`
+          );
+        }
       }
 
       return NextResponse.redirect(`${origin}${next}`);

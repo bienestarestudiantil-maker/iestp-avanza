@@ -48,14 +48,20 @@ export default function LoginPage() {
     setMessage(null);
 
     try {
-      const allowedDomain = process.env.NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN;
-      if (
-        allowedDomain &&
-        !email.toLowerCase().endsWith(`@${allowedDomain.toLowerCase()}`)
-      ) {
-        throw new Error(
-          `Solo se permiten correos institucionales (@${allowedDomain}).`
+      const allowedDomainsRaw = process.env.NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN;
+      if (allowedDomainsRaw) {
+        const allowedDomains = allowedDomainsRaw
+          .split(",")
+          .map((d) => d.trim().toLowerCase())
+          .filter(Boolean);
+        const isAllowed = allowedDomains.some((d) =>
+          email.toLowerCase().endsWith(`@${d}`)
         );
+        if (!isAllowed) {
+          throw new Error(
+            `Solo se permiten correos institucionales (${allowedDomains.map((d) => `@${d}`).join(", ")}).`
+          );
+        }
       }
 
       const supabase = createClient();

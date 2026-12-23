@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   FileText,
+  GripVertical,
   Lock,
   Pencil,
   PlayCircle,
+  Plus,
   Video,
   AlignLeft,
   X,
@@ -48,6 +51,8 @@ export function CourseSidebar({
   const [editingModuleId, setEditingModuleId] = useState<string | null>(null);
   const [moduleTitleDraft, setModuleTitleDraft] = useState("");
   const [moduleSubtitleDraft, setModuleSubtitleDraft] = useState("");
+  const [newSectionTitle, setNewSectionTitle] = useState("");
+  const [draggedLessonId, setDraggedLessonId] = useState<string | null>(null);
 
   const handleSaveModuleName = async (moduleId: string) => {
     const supabase = createClient();
@@ -59,6 +64,86 @@ export function CourseSidebar({
       })
       .eq("id", moduleId);
     setEditingModuleId(null);
+    window.location.reload();
+  };
+
+  const handleAddSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSectionTitle.trim()) return;
+    const supabase = createClient();
+    await supabase.from("modules").insert({
+      course_id: courseId,
+      title: newSectionTitle.trim(),
+      order_index: modules.length + 1,
+    });
+    setNewSectionTitle("");
+    window.location.reload();
+  };
+
+  const handleMoveModule = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= modules.length) return;
+    const reordered = [...modules];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIdx, 0, moved);
+    const supabase = createClient();
+    await Promise.all(
+      reordered.map((m, idx) =>
+        supabase.from("modules").update({ order_index: idx + 1 }).eq("id", m.id)
+      )
+    );
+    window.location.reload();
+  };
+
+  const handleDropLesson = async (
+    modLessons: Lesson[],
+    targetLessonId: string
+  ) => {
+    if (!draggedLessonId || draggedLessonId === targetLessonId) return;
+    const fromIdx = modLessons.findIndex((l) => l.id === draggedLessonId);
+    const toIdx = modLessons.findIndex((l) => l.id === targetLessonId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const reordered = [...modLessons];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    const supabase = createClient();
+    await Promise.all(
+      reordered.map((l, idx) =>
+        supabase.from("lessons").update({ order_index: idx + 1 }).eq("id", l.id)
+      )
+    );
+    setDraggedLessonId(null);
+    window.location.reload();
+  };
+
+  const handleMoveLesson = async (
+    modLessons: Lesson[],
+    index: number,
+    direction: -1 | 1
+  ) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= modLessons.length) return;
+    const reordered = [...modLessons];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIdx, 0, moved);
+    const supabase = createClient();
+    await Promise.all(
+      reordered.map((l, idx) =>
+        supabase.from("lessons").update({ order_index: idx + 1 }).eq("id", l.id)
+      )
+    );
+    window.location.reload();
+  };
+
+  const handleMoveLessonToModule = async (
+    lessonId: string,
+    newModuleId: string
+  ) => {
+    const supabase = createClient();
+    await supabase
+      .from("lessons")
+      .update({ module_id: newModuleId, order_index: 99 })
+      .eq("id", lessonId);
     window.location.reload();
   };
   // Por defecto abrimos el módulo que contiene la lección activa
@@ -109,28 +194,19 @@ export function CourseSidebar({
           </h2>
           <div className="flex items-center gap-1.5">
             {isAdmin && (
-              <>
-                <Link
-                  href={`/admin?courseId=${courseId}`}
-                  className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-[11px] font-medium text-[#4F46E5] hover:bg-indigo-100"
-                  title="Organizar secciones, orden y mover lecciones"
-                >
-                  Organizar
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setEditMode(!editMode)}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
-                    editMode
-                      ? "bg-[#4F46E5] text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  )}
-                >
-                  <Pencil className="h-3 w-3" />
-                  {editMode ? "Listo" : "Editar"}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => setEditMode(!editMode)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  editMode
+                    ? "bg-[#4F46E5] text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                )}
+              >
+                <Pencil className="h-3 w-3" />
+                {editMode ? "Listo" : "Editar"}
+              </button>
             )}
             <button
               type="button"
@@ -171,6 +247,27 @@ export function CourseSidebar({
 
       {/* Acordeón de Módulos */}
       <div className="flex-1 overflow-y-auto p-3">
+        {editMode && (
+          <form
+            onSubmit={handleAddSection}
+            className="mb-3 flex items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/40 p-2"
+          >
+            <input
+              type="text"
+              value={newSectionTitle}
+              onChange={(e) => setNewSectionTitle(e.target.value)}
+              placeholder="Nueva sección (ej. EVALUACIONES)"
+              className="w-full rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs focus:border-[#4F46E5] focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#4F46E5] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
+              title="Agregar sección"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </form>
+        )}
         <div className="space-y-2">
           {modules.map((mod, modIndex) => {
             const isOpen = !!openModules[mod.id];
@@ -209,22 +306,48 @@ export function CourseSidebar({
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 text-slate-400">
+                  <div className="flex items-center gap-1 text-slate-400">
                     {editMode && (
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingModuleId(mod.id);
-                          setModuleTitleDraft(mod.title);
-                          setModuleSubtitleDraft(mod.subtitle || "");
-                        }}
-                        className="rounded p-1 text-slate-500 hover:bg-slate-200"
-                        title="Cambiar nombre del módulo"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </span>
+                      <>
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMoveModule(modIndex, -1);
+                          }}
+                          className="rounded p-1 text-slate-500 hover:bg-slate-200"
+                          title="Subir sección"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </span>
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMoveModule(modIndex, 1);
+                          }}
+                          className="rounded p-1 text-slate-500 hover:bg-slate-200"
+                          title="Bajar sección"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </span>
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingModuleId(mod.id);
+                            setModuleTitleDraft(mod.title);
+                            setModuleSubtitleDraft(mod.subtitle || "");
+                          }}
+                          className="rounded p-1 text-slate-500 hover:bg-slate-200"
+                          title="Cambiar nombre del módulo"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </span>
+                      </>
                     )}
                     {isLocked ? (
                       <Lock className="h-4 w-4" />
@@ -283,47 +406,112 @@ export function CourseSidebar({
                         const shortTitle = `TEMA ${String(lessonIdx + 1).padStart(2, "0")}`;
 
                         return (
-                          <button
+                          <div
                             key={lesson.id}
-                            type="button"
-                            onClick={() => {
-                              onSelectLesson(lesson);
-                              onCloseMobile();
-                            }}
+                            draggable={editMode}
+                            onDragStart={() =>
+                              editMode && setDraggedLessonId(lesson.id)
+                            }
+                            onDragOver={(e) => editMode && e.preventDefault()}
+                            onDrop={() =>
+                              editMode &&
+                              handleDropLesson(mod.lessons, lesson.id)
+                            }
                             className={cn(
-                              "flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2.5 text-left transition-all",
+                              "rounded-lg transition-all",
                               isActive
                                 ? "bg-indigo-50/90 ring-1 ring-indigo-200"
                                 : "hover:bg-white"
                             )}
                           >
-                            <div className="flex items-start gap-2.5">
-                              <div className="mt-0.5">
-                                {getLessonIcon(lesson.type, isActive)}
-                              </div>
-                              <div>
-                                <div
-                                  className={cn(
-                                    "text-xs font-semibold",
-                                    isActive
-                                      ? "text-[#4F46E5]"
-                                      : "text-slate-800"
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSelectLesson(lesson);
+                                onCloseMobile();
+                              }}
+                              className="flex w-full items-start justify-between gap-2 px-2.5 py-2.5 text-left"
+                            >
+                              <div className="flex items-start gap-2.5">
+                                <div className="mt-0.5">
+                                  {editMode ? (
+                                    <GripVertical className="h-4 w-4 cursor-grab text-slate-400" />
+                                  ) : (
+                                    getLessonIcon(lesson.type, isActive)
                                   )}
-                                >
-                                  {shortTitle}
                                 </div>
-                                {isActive && (
-                                  <div className="mt-1 text-[11px] font-medium text-[#4F46E5]">
-                                    Reproduciendo ahora
+                                <div>
+                                  <div
+                                    className={cn(
+                                      "text-xs font-semibold",
+                                      isActive
+                                        ? "text-[#4F46E5]"
+                                        : "text-slate-800"
+                                    )}
+                                  >
+                                    {shortTitle}
                                   </div>
-                                )}
+                                  {isActive && (
+                                    <div className="mt-1 text-[11px] font-medium text-[#4F46E5]">
+                                      Reproduciendo ahora
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            </div>
 
-                            {isCompleted && !isActive && (
-                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                              {isCompleted && !isActive && !editMode && (
+                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                              )}
+                            </button>
+
+                            {editMode && (
+                              <div className="flex items-center justify-between gap-1 border-t border-slate-100 px-2.5 py-1.5">
+                                <select
+                                  value={lesson.module_id}
+                                  onChange={(e) =>
+                                    handleMoveLessonToModule(
+                                      lesson.id,
+                                      e.target.value
+                                    )
+                                  }
+                                  className="max-w-[145px] truncate rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                                  title="Mover a otra sección"
+                                >
+                                  {modules.map((m) => (
+                                    <option key={m.id} value={m.id}>
+                                      {m.title}
+                                    </option>
+                                  ))}
+                                </select>
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleMoveLesson(mod.lessons, lessonIdx, -1)
+                                    }
+                                    disabled={lessonIdx === 0}
+                                    className="rounded border border-[#E2E8F0] bg-white p-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                                    title="Subir"
+                                  >
+                                    <ArrowUp className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleMoveLesson(mod.lessons, lessonIdx, 1)
+                                    }
+                                    disabled={
+                                      lessonIdx === mod.lessons.length - 1
+                                    }
+                                    className="rounded border border-[#E2E8F0] bg-white p-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                                    title="Bajar"
+                                  >
+                                    <ArrowDown className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              </div>
                             )}
-                          </button>
+                          </div>
                         );
                       })}
                     </div>

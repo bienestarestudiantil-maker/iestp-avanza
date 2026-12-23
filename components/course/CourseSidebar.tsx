@@ -172,14 +172,12 @@ export function CourseSidebar({
                 {isOpen && (
                   <div className="border-t border-[#E2E8F0] bg-[#F8FAFC]/60 p-1.5">
                     <div className="space-y-1">
-                      {mod.lessons.map((lesson) => {
+                      {mod.lessons.map((lesson, lessonIdx) => {
                         const isActive = lesson.id === activeLessonId;
                         const isCompleted = completedLessonIds.includes(
                           lesson.id
                         );
-                        const [shortTitle, ...restTitle] =
-                          lesson.title.split(":");
-                        const subtitle = restTitle.join(":").trim();
+                        const shortTitle = `TEMA ${String(lessonIdx + 1).padStart(2, "0")}`;
 
                         return (
                           <button
@@ -211,11 +209,6 @@ export function CourseSidebar({
                                 >
                                   {shortTitle}
                                 </div>
-                                {subtitle && (
-                                  <div className="mt-0.5 text-[11px] leading-snug text-slate-500">
-                                    {subtitle}
-                                  </div>
-                                )}
                                 {isActive && (
                                   <div className="mt-1 text-[11px] font-medium text-[#4F46E5]">
                                     Reproduciendo ahora

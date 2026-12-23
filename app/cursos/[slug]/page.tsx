@@ -61,14 +61,19 @@ export default async function CoursePage({ params }: CoursePageProps) {
         .single();
 
       if (courseData) {
+        const extractNum = (title: string) => {
+          const match = title.match(/\d+/);
+          return match ? parseInt(match[0], 10) : 9999;
+        };
+
         const sortedModules = (courseData.modules || [])
           .sort((a: { order_index: number }, b: { order_index: number }) => a.order_index - b.order_index)
           .map((mod: { lessons?: { title: string; order_index: number }[] }) => ({
             ...mod,
             lessons: (mod.lessons || []).sort((a, b) => {
-              if (a.order_index !== b.order_index) {
-                return a.order_index - b.order_index;
-              }
+              const numA = extractNum(a.title);
+              const numB = extractNum(b.title);
+              if (numA !== numB) return numA - numB;
               return a.title.localeCompare(b.title, "es", {
                 numeric: true,
                 sensitivity: "base",

@@ -2,16 +2,19 @@
 
 import { useState } from "react";
 import {
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   FileText,
   Lock,
+  Pencil,
   PlayCircle,
   Video,
   AlignLeft,
   X,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { Lesson, ModuleWithLessons } from "@/types/database";
 
@@ -21,6 +24,7 @@ interface CourseSidebarProps {
   activeLessonId: string;
   completedLessonIds: string[];
   unlockedModuleMax?: number;
+  isAdmin?: boolean;
   onSelectLesson: (lesson: Lesson) => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
@@ -32,10 +36,28 @@ export function CourseSidebar({
   activeLessonId,
   completedLessonIds,
   unlockedModuleMax = 999,
+  isAdmin = false,
   onSelectLesson,
   isOpenMobile,
   onCloseMobile,
 }: CourseSidebarProps) {
+  const [editMode, setEditMode] = useState(false);
+  const [editingModuleId, setEditingModuleId] = useState<string | null>(null);
+  const [moduleTitleDraft, setModuleTitleDraft] = useState("");
+  const [moduleSubtitleDraft, setModuleSubtitleDraft] = useState("");
+
+  const handleSaveModuleName = async (moduleId: string) => {
+    const supabase = createClient();
+    await supabase
+      .from("modules")
+      .update({
+        title: moduleTitleDraft,
+        subtitle: moduleSubtitleDraft || null,
+      })
+      .eq("id", moduleId);
+    setEditingModuleId(null);
+    window.location.reload();
+  };
   // Por defecto abrimos el módulo que contiene la lección activa
   const activeModuleId =
     modules.find((m) => m.lessons.some((l) => l.id === activeLessonId))?.id ??
@@ -82,14 +104,31 @@ export function CourseSidebar({
           <h2 className="text-base font-bold text-slate-900">
             Temario del Curso
           </h2>
-          <button
-            type="button"
-            onClick={onCloseMobile}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
-            aria-label="Cerrar temario"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setEditMode(!editMode)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                  editMode
+                    ? "bg-[#4F46E5] text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                )}
+              >
+                <Pencil className="h-3 w-3" />
+                {editMode ? "Listo" : "Editar"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
+              aria-label="Cerrar temario"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="mt-2.5 inline-block rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
@@ -159,6 +198,22 @@ export function CourseSidebar({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 text-slate-400">
+                    {editMode && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingModuleId(mod.id);
+                          setModuleTitleDraft(mod.title);
+                          setModuleSubtitleDraft(mod.subtitle || "");
+                        }}
+                        className="rounded p-1 text-slate-500 hover:bg-slate-200"
+                        title="Cambiar nombre del módulo"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </span>
+                    )}
                     {isLocked ? (
                       <Lock className="h-4 w-4" />
                     ) : isOpen ? (
@@ -168,6 +223,42 @@ export function CourseSidebar({
                     )}
                   </div>
                 </button>
+
+                {editingModuleId === mod.id && (
+                  <div className="space-y-2 border-t border-[#E2E8F0] bg-indigo-50/50 p-3">
+                    <input
+                      type="text"
+                      value={moduleTitleDraft}
+                      onChange={(e) => setModuleTitleDraft(e.target.value)}
+                      placeholder="Nombre del módulo"
+                      className="w-full rounded border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs focus:border-[#4F46E5] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={moduleSubtitleDraft}
+                      onChange={(e) => setModuleSubtitleDraft(e.target.value)}
+                      placeholder="Subtítulo (opcional)"
+                      className="w-full rounded border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs focus:border-[#4F46E5] focus:outline-none"
+                    />
+                    <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingModuleId(null)}
+                        className="rounded px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-200"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveModuleName(mod.id)}
+                        className="inline-flex items-center gap-1 rounded bg-[#4F46E5] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-700"
+                      >
+                        <Check className="h-3 w-3" />
+                        Guardar
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {isOpen && (
                   <div className="border-t border-[#E2E8F0] bg-[#F8FAFC]/60 p-1.5">

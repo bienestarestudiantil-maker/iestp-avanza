@@ -14,6 +14,7 @@ interface CoursePlayerProps {
   initialCompletedIds: string[];
   userId?: string | null;
   unlockedModuleMax?: number;
+  isAdmin?: boolean;
 }
 
 export function CoursePlayer({
@@ -21,6 +22,7 @@ export function CoursePlayer({
   initialCompletedIds,
   userId,
   unlockedModuleMax = 999,
+  isAdmin = false,
 }: CoursePlayerProps) {
   // Lista plana de todas las lecciones en orden
   const allLessons = useMemo(
@@ -108,6 +110,7 @@ export function CoursePlayer({
         activeLessonId={activeLesson.id}
         completedLessonIds={completedIds}
         unlockedModuleMax={unlockedModuleMax}
+        isAdmin={isAdmin}
         onSelectLesson={(lesson) => setActiveLesson(lesson)}
         isOpenMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}

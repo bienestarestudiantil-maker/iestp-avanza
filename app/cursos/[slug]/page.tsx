@@ -128,6 +128,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
         initialCompletedIds={completedIds}
         userId={userId}
         unlockedModuleMax={unlockedModuleMax}
+        isAdmin={isAdmin}
       />
     </div>
   );

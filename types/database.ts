@@ -39,6 +39,19 @@ export interface Lesson {
   pdf_name: string | null;
   pdf_size: string | null;
   order_index: number;
+  is_gradable?: boolean;
+  grading_category?: string | null;
+  opens_at?: string | null;
+  closes_at?: string | null;
+}
+
+export interface GradingScheme {
+  id: string;
+  course_id: string;
+  name: string;
+  weight_percent: number;
+  criteria: string | null;
+  order_index: number;
 }
 
 export interface UserProgress {

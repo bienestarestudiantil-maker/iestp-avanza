@@ -1,6 +1,5 @@
-import Link from "next/link";
-import { ArrowRight, BookOpen } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
+import { CourseCardGrid } from "@/components/course/CourseCardGrid";
 import { createClient } from "@/lib/supabase/server";
 import type { Course } from "@/types/database";
 
@@ -75,61 +74,7 @@ export default async function MyCoursesPage() {
           </div>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {courses.map((course) => (
-            <div
-              key={course.id}
-              className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-2xs transition-all hover:shadow-md"
-            >
-              <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
-                {course.thumbnail_url ? (
-                  <img
-                    src={course.thumbnail_url}
-                    alt={course.title}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-slate-300">
-                    <BookOpen className="h-12 w-12" />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-1 flex-col p-5">
-                <span className="inline-block w-fit rounded-md bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#4F46E5]">
-                  Instituto Avanza
-                </span>
-                <h2 className="mt-3 text-lg font-bold text-slate-900">
-                  {course.title}
-                </h2>
-                <p className="mt-1.5 line-clamp-2 flex-1 text-sm text-slate-500">
-                  {course.description ||
-                    "Curso práctico paso a paso con material descargable."}
-                </p>
-
-                <div className="mt-5">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>Progreso</span>
-                    <span className="font-semibold text-slate-700">
-                      Disponible
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-full w-2/3 rounded-full bg-[#4F46E5]" />
-                  </div>
-                </div>
-
-                <Link
-                  href={`/cursos/${course.slug}`}
-                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700"
-                >
-                  Entrar al curso
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
+        <CourseCardGrid initialCourses={courses} isAdmin={isAdmin} />
       </main>
     </div>
   );

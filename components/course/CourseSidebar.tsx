@@ -53,6 +53,19 @@ export function CourseSidebar({
   const [moduleSubtitleDraft, setModuleSubtitleDraft] = useState("");
   const [newSectionTitle, setNewSectionTitle] = useState("");
   const [draggedLessonId, setDraggedLessonId] = useState<string | null>(null);
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  const [lessonTitleDraft, setLessonTitleDraft] = useState("");
+
+  const handleSaveLessonName = async (lessonId: string) => {
+    if (!lessonTitleDraft.trim()) return;
+    const supabase = createClient();
+    await supabase
+      .from("lessons")
+      .update({ title: lessonTitleDraft.trim() })
+      .eq("id", lessonId);
+    setEditingLessonId(null);
+    window.location.reload();
+  };
 
   const handleSaveModuleName = async (moduleId: string) => {
     const supabase = createClient();
@@ -498,6 +511,17 @@ export function CourseSidebar({
                                 <div className="flex items-center gap-1">
                                   <button
                                     type="button"
+                                    onClick={() => {
+                                      setEditingLessonId(lesson.id);
+                                      setLessonTitleDraft(lesson.title);
+                                    }}
+                                    className="rounded border border-[#E2E8F0] bg-white p-0.5 text-slate-600 hover:bg-slate-100"
+                                    title="Cambiar nombre de lección"
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
                                     onClick={() =>
                                       handleMoveLesson(mod.lessons, lessonIdx, -1)
                                     }
@@ -521,6 +545,25 @@ export function CourseSidebar({
                                     <ArrowDown className="h-3 w-3" />
                                   </button>
                                 </div>
+                              </div>
+                            )}
+                            {editMode && editingLessonId === lesson.id && (
+                              <div className="flex items-center gap-1 border-t border-slate-100 bg-indigo-50/40 px-2.5 py-1.5">
+                                <input
+                                  type="text"
+                                  value={lessonTitleDraft}
+                                  onChange={(e) =>
+                                    setLessonTitleDraft(e.target.value)
+                                  }
+                                  className="w-full rounded border border-[#E2E8F0] bg-white px-2 py-0.5 text-[11px] focus:border-[#4F46E5] focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveLessonName(lesson.id)}
+                                  className="rounded bg-[#4F46E5] px-2 py-0.5 text-[10px] font-medium text-white hover:bg-indigo-700"
+                                >
+                                  OK
+                                </button>
                               </div>
                             )}
                           </div>

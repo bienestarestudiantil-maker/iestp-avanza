@@ -6,7 +6,7 @@ import type { Course } from "@/types/database";
 
 export default async function MyCoursesPage() {
   let courses: Course[] = [];
-  let userName = "Carlos Mendoza";
+  let userName: string | undefined = undefined;
   let avatarUrl: string | null = null;
   let isAdmin = false;
 
@@ -32,6 +32,15 @@ export default async function MyCoursesPage() {
           userName = profile.full_name;
           avatarUrl = profile.avatar_url;
           isAdmin = profile.role === "admin";
+        } else {
+          userName =
+            user.user_metadata?.full_name ||
+            user.user_metadata?.name ||
+            user.email?.split("@")[0];
+          avatarUrl =
+            user.user_metadata?.avatar_url ||
+            user.user_metadata?.picture ||
+            null;
         }
       }
 

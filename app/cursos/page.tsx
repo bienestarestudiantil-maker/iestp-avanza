@@ -48,7 +48,7 @@ export default async function MyCoursesPage() {
         .from("courses")
         .select("*")
         .eq("is_published", true)
-        .order("created_at", { ascending: false });
+        .order("title", { ascending: true });
 
       if (coursesData && coursesData.length > 0) {
         courses = coursesData;

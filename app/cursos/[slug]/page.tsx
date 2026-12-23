@@ -63,10 +63,13 @@ export default async function CoursePage({ params }: CoursePageProps) {
       if (courseData) {
         const sortedModules = (courseData.modules || [])
           .sort((a: { order_index: number }, b: { order_index: number }) => a.order_index - b.order_index)
-          .map((mod: { lessons?: { order_index: number }[] }) => ({
+          .map((mod: { lessons?: { title: string; order_index: number }[] }) => ({
             ...mod,
-            lessons: (mod.lessons || []).sort(
-              (a: { order_index: number }, b: { order_index: number }) => a.order_index - b.order_index
+            lessons: (mod.lessons || []).sort((a, b) =>
+              a.title.localeCompare(b.title, "es", {
+                numeric: true,
+                sensitivity: "base",
+              })
             ),
           }));
 

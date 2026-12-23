@@ -279,6 +279,18 @@ export function CourseSidebar({
             return (
               <div
                 key={mod.id}
+                onDragOver={(e) => editMode && e.preventDefault()}
+                onDrop={() => {
+                  if (editMode && draggedLessonId) {
+                    const alreadyInModule = mod.lessons.some(
+                      (l) => l.id === draggedLessonId
+                    );
+                    if (!alreadyInModule) {
+                      handleMoveLessonToModule(draggedLessonId, mod.id);
+                      setDraggedLessonId(null);
+                    }
+                  }
+                }}
                 className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white"
               >
                 <button

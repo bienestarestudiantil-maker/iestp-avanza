@@ -86,11 +86,18 @@ export default function AdminPage() {
         .order("created_at", { ascending: false });
       if (coursesData) {
         setCourses(coursesData);
-        if (coursesData.length > 0 && !selectedCourseId) {
-          setSelectedCourseId(coursesData[0].id);
+        const params = new URLSearchParams(window.location.search);
+        const urlCourseId = params.get("courseId");
+        const initialCourseId =
+          urlCourseId && coursesData.some((c) => c.id === urlCourseId)
+            ? urlCourseId
+            : coursesData[0]?.id || "";
+
+        if (initialCourseId && !selectedCourseId) {
+          setSelectedCourseId(initialCourseId);
         }
-        if (coursesData.length > 0 && !organizerCourseId) {
-          setOrganizerCourseId(coursesData[0].id);
+        if (initialCourseId && !organizerCourseId) {
+          setOrganizerCourseId(initialCourseId);
         }
       }
 

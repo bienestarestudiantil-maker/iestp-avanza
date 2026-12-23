@@ -105,6 +105,7 @@ export function CoursePlayer({
     <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-[1440px] bg-white">
       {/* Barra Lateral Izquierda (Temario) */}
       <CourseSidebar
+        courseId={course.id}
         courseTitle={course.title}
         modules={course.modules}
         activeLessonId={activeLesson.id}

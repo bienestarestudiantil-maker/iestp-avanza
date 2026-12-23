@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Check,
   CheckCircle2,
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 import type { Lesson, ModuleWithLessons } from "@/types/database";
 
 interface CourseSidebarProps {
+  courseId: string;
   courseTitle: string;
   modules: ModuleWithLessons[];
   activeLessonId: string;
@@ -31,6 +33,7 @@ interface CourseSidebarProps {
 }
 
 export function CourseSidebar({
+  courseId,
   courseTitle,
   modules,
   activeLessonId,
@@ -106,19 +109,28 @@ export function CourseSidebar({
           </h2>
           <div className="flex items-center gap-1.5">
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setEditMode(!editMode)}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
-                  editMode
-                    ? "bg-[#4F46E5] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                )}
-              >
-                <Pencil className="h-3 w-3" />
-                {editMode ? "Listo" : "Editar"}
-              </button>
+              <>
+                <Link
+                  href={`/admin?courseId=${courseId}`}
+                  className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-[11px] font-medium text-[#4F46E5] hover:bg-indigo-100"
+                  title="Organizar secciones, orden y mover lecciones"
+                >
+                  Organizar
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setEditMode(!editMode)}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                    editMode
+                      ? "bg-[#4F46E5] text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  )}
+                >
+                  <Pencil className="h-3 w-3" />
+                  {editMode ? "Listo" : "Editar"}
+                </button>
+              </>
             )}
             <button
               type="button"
